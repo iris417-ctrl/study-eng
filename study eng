@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily English Studio - 나만의 영어 학습실</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans KR', sans-serif;
+      background-color: #f8fafc;
+    }
+    .perspective { perspective: 1000px; }
+    .flip-card-inner {
+      transition: transform 0.6s;
+      transform-style: preserve-3d;
+    }
+    .flipped { transform: rotateY(180deg); }
+    .flip-card-front, .flip-card-back {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-card-back { transform: rotateY(180deg); }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 & 대시보드 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-bold text-indigo-600 flex items-center gap-2">
+          <span>📘</span> Daily English Studio
+        </h1>
+        <p class="text-xs text-slate-500">GitHub Pages 개인 맞춤형 영어 학습 웹앱</p>
+      </div>
+      
+      <!-- 학습 통계 -->
+      <div class="flex items-center gap-3 text-sm">
+        <div class="bg-amber-50 text-amber-700 px-3 py-1.5 rounded-lg font-medium border border-amber-200">
+          🔥 연속 <span id="stat-streak">1</span>일째
+        </div>
+        <div class="bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-lg font-medium border border-emerald-200">
+          ✅ 암기 <span id="stat-mastered">0</span>/<span id="stat-total">0</span>
+        </div>
+        <div class="bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg font-medium border border-indigo-200">
+          🎯 오늘 목표 <span id="stat-today">0</span>/10
+        </div>
+      </div>
+    </div>
+
+    <!-- 탭 네비게이션 -->
+    <nav class="max-w-4xl mx-auto px-4 flex gap-1 overflow-x-auto border-t border-slate-100">
+      <button onclick="switchTab('flashcard')" id="tab-flashcard" class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 whitespace-nowrap">
+        1. 단어 암기 & 퀴즈
+      </button>
+      <button onclick="switchTab('sentence')" id="tab-sentence" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">
+        2. 문장 만들기 (어순)
+      </button>
+      <button onclick="switchTab('dictation')" id="tab-dictation" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">
+        3. 듣고 받아쓰기
+      </button>
+      <button onclick="switchTab('manage')" id="tab-manage" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">
+        4. 나만의 단어장 관리
+      </button>
+    </nav>
+  </header>
+
+  <!-- 메인 콘텐츠 영역 -->
+  <main class="max-w-4xl mx-auto w-full px-4 py-8 flex-1">
+
+    <!-- [탭 1] 단어 암기 & 퀴즈 -->
+    <section id="section-flashcard" class="space-y-6">
+      <div class="flex justify-between items-center">
+        <div class="flex gap-2">
+          <button onclick="setFlashcardMode('card')" id="btn-mode-card" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white">플래시카드</button>
+          <button onclick="setFlashcardMode('quiz')" id="btn-mode-quiz" class="px-3 py-1.5 rounded-lg text-sm font-semibold bg-white text-slate-600 border border-slate-200">4지선다 퀴즈</button>
+        </div>
+        <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+          <input type="checkbox" id="filter-unmastered" onchange="resetCardIndex()" class="rounded text-indigo-600">
+          <span>미암기 단어만 보기</span>
+        </label>
+      </div>
+
+      <!-- 플래시카드 뷰 -->
+      <div id="view-card" class="space-y-4">
+        <div class="perspective w-full h-72 cursor-pointer" onclick="flipCard()">
+          <div id="card-inner" class="flip-card-inner relative w-full h-full">
+            <!-- 앞면 -->
+            <div class="flip-card-front absolute w-full h-full bg-white rounded-2xl shadow-sm border border-slate-200 p-8 flex flex-col items-center justify-center text-center">
+              <span id="card-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 mb-3">학습 중</span>
+              <h2 id="card-word" class="text-4xl font-bold text-slate-900 mb-2">resilient</h2>
+              <p id="card-phonetic" class="text-slate-400 text-sm mb-4">/rɪˈzɪliənt/</p>
+              <button onclick="event.stopPropagation(); speakCurrentWord()" class="px-4 py-2 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-sm font-medium flex items-center gap-1.5">
+                🔊 발음 듣기
+              </button>
+              <p class="text-xs text-slate-400 mt-6">카드를 클릭하면 뜻과 예문이 나옵니다</p>
+            </div>
+            <!-- 뒷면 -->
+            <div class="flip-card-back absolute w-full h-full bg-indigo-600 text-white rounded-2xl shadow-sm p-8 flex flex-col items-center justify-center text-center">
+              <h3 id="card-meaning" class="text-2xl font-bold mb-4">회복력이 있는, 탄력적인</h3>
+              <div class="bg-indigo-700/60 p-4 rounded-xl max-w-lg w-full">
+                <p id="card-example" class="text-base font-medium mb-1">"She is resilient enough to overcome any setback."</p>
+                <p id="card-example-ko" class="text-xs text-indigo-200">그녀는 어떤 좌절도 극복할 만큼 회복력이 강하다.</p>
+              </div>
+              <button onclick="event.stopPropagation(); speakCurrentExample()" class="mt-4 px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-xs font-medium">
+                🔊 예문 듣기
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 컨트롤 버튼 -->
+        <div class="flex items-center justify-between gap-3">
+          <button onclick="prevCard()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-medium">← 이전</button>
+          <button onclick="toggleMastered()" id="btn-master" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
+            ✅ 암기 완료로 표시
+          </button>
+          <button onclick="nextCard()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-medium">다음 →</button>
+        </div>
+      </div>
+
+      <!-- 4지선다 퀴즈 뷰 -->
+      <div id="view-quiz" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div class="text-center space-y-2">
+          <span class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Vocabulary Quiz</span>
+          <h2 id="quiz-word" class="text-3xl font-bold text-slate-900">word</h2>
+          <button onclick="speakQuizWord()" class="text-xs text-indigo-600 hover:underline">🔊 발음 듣기</button>
+        </div>
+        <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        <div id="quiz-feedback" class="text-center text-sm font-medium h-6"></div>
+      </div>
+    </section>
+
+    <!-- [탭 2] 문장 만들기 (어순 배열) -->
+    <section id="section-sentence" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-600">어순 감각 훈련</span>
+          <button onclick="loadSentenceExercise()" class="text-xs text-slate-500 hover:text-indigo-600">다른 문장 불러오기 ↻</button>
+        </div>
+
+        <div>
+          <p class="text-xs text-slate-400 mb-1">다음 한국어 뜻에 맞게 영어 단어를 순서대로 클릭하세요:</p>
+          <h2 id="sentence-ko" class="text-xl font-bold text-slate-900">그녀는 어떤 좌절도 극복할 만큼 회복력이 강하다.</h2>
+        </div>
+
+        <!-- 사용자가 조립하는 영역 -->
+        <div id="sentence-answer-box" class="min-h-[64px] p-4 rounded-xl bg-slate-50 border-2 border-dashed border-slate-300 flex flex-wrap gap-2 items-center">
+          <span class="text-sm text-slate-400">아래 단어 조각을 클릭해 문장을 완성하세요...</span>
+        </div>
+
+        <!-- 단어 조각 풀 -->
+        <div id="sentence-word-pool" class="flex flex-wrap gap-2"></div>
+
+        <!-- 결과 메시지 -->
+        <div id="sentence-feedback" class="hidden p-4 rounded-xl text-sm font-medium"></div>
+
+        <!-- 액션 버튼 -->
+        <div class="flex gap-3">
+          <button onclick="resetCurrentSentence()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium">초기화</button>
+          <button onclick="checkSentenceAnswer()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">정답 확인하기</button>
+          <button onclick="loadSentenceExercise()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-medium">다음 문장 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- [탭 3] 듣고 받아쓰기 (딕테이션) -->
+    <section id="section-dictation" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-6">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-600">리스닝 & 스펠링 훈련</span>
+          <button onclick="loadDictationExercise()" class="text-xs text-slate-500 hover:text-indigo-600">다른 문제 ↻</button>
+        </div>
+
+        <div class="text-center py-4 space-y-4 bg-slate-50 rounded-xl border border-slate-100">
+          <p class="text-sm text-slate-600">음성을 듣고 들리는 영어 문장을 정확히 입력하세요.</p>
+          <div class="flex justify-center gap-3">
+            <button onclick="playDictation(1.0)" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center gap-2">
+              🔊 보통 속도 (1.0x)
+            </button>
+            <button onclick="playDictation(0.7)" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-sm font-medium flex items-center gap-2">
+              🐢 느리게 (0.7x)
+            </button>
+          </div>
+          <p id="dictation-hint" class="text-xs text-slate-400">힌트: <span id="dictation-ko-hint">뜻 보기</span> <button onclick="revealDictationHint()" class="underline text-indigo-500 ml-1">확인</button></p>
+        </div>
+
+        <div class="space-y-2">
+          <input type="text" id="dictation-input" placeholder="여기에 들린 문장을 입력하세요..." class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-base" onkeydown="if(event.key==='Enter') checkDictation()" />
+        </div>
+
+        <div id="dictation-result" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-sm"></div>
+
+        <div class="flex gap-3">
+          <button onclick="checkDictation()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">채점하기</button>
+          <button onclick="loadDictationExercise()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-sm font-medium">다음 문제 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- [탭 4] 나만의 단어장 관리 -->
+    <section id="section-manage" class="hidden space-y-6">
+      <!-- 새 단어 추가 폼 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+        <h2 class="text-lg font-bold text-slate-900">➕ 새 단어 및 예문 추가</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input type="text" id="add-word" placeholder="영어 단어 (예: inevitable)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <input type="text" id="add-meaning" placeholder="한국어 뜻 (예: 피할 수 없는, 필연적인)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <input type="text" id="add-example" placeholder="영어 예문 (예: Change is inevitable in life.)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          <input type="text" id="add-example-ko" placeholder="예문 해석 (예: 삶에서 변화는 피할 수 없다.)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <button onclick="addNewVocab()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">단어장에 추가하기</button>
+      </div>
+
+      <!-- 데이터 백업 및 복원 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 class="font-bold text-slate-900 text-sm">💾 학습 데이터 백업 / 불러오기</h3>
+          <p class="text-xs text-slate-500">브라우저 캐시가 삭제되어도 JSON 파일로 단어장과 진도를 복원할 수 있습니다.</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="exportData()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">JSON 내보내기</button>
+          <label class="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer">
+            JSON 불러오기
+            <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- 저장된 단어 목록 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+          <h3 class="font-bold text-slate-900 text-sm">📚 등록된 단어 목록 (<span id="list-count">0</span>개)</h3>
+          <button onclick="resetToDefault()" class="text-xs text-rose-500 hover:underline">기본 단어로 초기화</button>
+        </div>
+        <div id="vocab-list" class="divide-y divide-slate-100 max-h-96 overflow-y-auto"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // 기본 제공 필수 어휘 및 예문 데이터
+    const DEFAULT_VOCAB = [
+      { id: 1, word: "resilient", phonetic: "/rɪˈzɪliənt/", meaning: "회복력이 있는, 탄력적인", example: "She is resilient enough to overcome any setback.", exampleKo: "그녀는 어떤 좌절도 극복할 만큼 회복력이 강하다.", mastered: false },
+      { id: 2, word: "inevitable", phonetic: "/ɪnˈevɪtəbl/", meaning: "피할 수 없는, 필연적인", example: "Change is an inevitable part of growing up.", exampleKo: "변화는 성장 과정에서 피할 수 없는 부분이다.", mastered: false },
+      { id: 3, word: "elaborate", phonetic: "/ɪˈlæbərət/", meaning: "정교한, 상세히 설명하다", example: "Could you elaborate on your proposal a bit more?", exampleKo: "제안서에 대해 조금 더 자세히 설명해 주시겠어요?", mastered: false },
+      { id: 4, word: "breakthrough", phonetic: "/ˈbreɪkθruː/", meaning: "획기적 발전, 돌파구", example: "Scientists made a major breakthrough in cancer research.", exampleKo: "과학자들은 암 연구에서 중대한 돌파구를 마련했다.", mastered: false },
+      { id: 5, word: "perspective", phonetic: "/pərˈspektɪv/", meaning: "관점, 시각", example: "Traveling abroad gives you a new perspective on life.", exampleKo: "해외여행은 삶에 대한 새로운 관점을 준다.", mastered: false },
+      { id: 6, word: "substantial", phonetic: "/səbˈstænʃl/", meaning: "상당한, 실질적인", example: "We have made substantial progress on the project.", exampleKo: "우리는 그 프로젝트에서 상당한 진전을 이루었다.", mastered: false },
+      { id: 7, word: "compromise", phonetic: "/ˈkɑːmprəmaɪz/", meaning: "타협하다, 절충안", example: "Both sides agreed to compromise to reach a deal.", exampleKo: "양측은 합의를 도출하기 위해 타협하기로 동의했다.", mastered: false },
+      { id: 8, word: "consistent", phonetic: "/kənˈsɪstənt/", meaning: "일관된, 꾸준한", example: "Consistent effort is the key to mastering a language.", exampleKo: "꾸준한 노력이 언어를 숙달하는 열쇠다.", mastered: false }
+    ];
+
+    // 상태 관리
+    let vocabList = JSON.parse(localStorage.getItem('eng_vocab')) || [...DEFAULT_VOCAB];
+    let stats = JSON.parse(localStorage.getItem('eng_stats')) || { streak: 1, lastDate: new Date().toDateString(), todayCount: 0 };
+    let currentIndex = 0;
+    let isFlipped = false;
+    let currentQuizItem = null;
+    let currentSentenceItem = null;
+    let selectedWords = [];
+    let poolWords = [];
+    let currentDictationItem = null;
+
+    // 초기화
+    function init() {
+      checkDailyStreak();
+      updateStatsUI();
+      renderCard();
+      renderVocabList();
+      loadSentenceExercise();
+      loadDictationExercise();
+    }
+
+    function saveAll() {
+      localStorage.setItem('eng_vocab', JSON.stringify(vocabList));
+      localStorage.setItem('eng_stats', JSON.stringify(stats));
+      updateStatsUI();
+      renderVocabList();
+    }
+
+    function checkDailyStreak() {
+      const today = new Date().toDateString();
+      if (stats.lastDate !== today) {
+        const yesterday = new Date(Date.now() - 86400000).toDateString();
+        stats.streak = (stats.lastDate === yesterday) ? stats.streak + 1 : 1;
+        stats.todayCount = 0;
+        stats.lastDate = today;
+        saveAll();
+      }
+    }
+
+    function incrementTodayGoal() {
+      stats.todayCount += 1;
+      saveAll();
+    }
+
+    function updateStatsUI() {
+      document.getElementById('stat-streak').textContent = stats.streak;
+      document.getElementById('stat-mastered').textContent = vocabList.filter(v => v.mastered).length;
+      document.getElementById('stat-total').textContent = vocabList.length;
+      document.getElementById('stat-today').textContent = stats.todayCount;
+      document.getElementById('list-count').textContent = vocabList.length;
+    }
+
+    // 음성 합성 (TTS)
+    function speakText(text, rate = 1.0) {
+      if (!('speechSynthesis' in window)) {
+        alert('이 브라우저는 음성 합성을 지원하지 않습니다.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = rate;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // 탭 전환
+    function switchTab(tabName) {
+      ['flashcard', 'sentence', 'dictation', 'manage'].forEach(t => {
+        document.getElementById(`section-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-${t}`);
+        btn.classList.remove('border-indigo-600', 'text-indigo-600', 'font-semibold');
+        btn.classList.add('border-transparent', 'text-slate-500', 'font-medium');
+      });
+      document.getElementById(`section-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-${tabName}`);
+      activeBtn.classList.add('border-indigo-600', 'text-indigo-600', 'font-semibold');
+      activeBtn.classList.remove('border-transparent', 'text-slate-500', 'font-medium');
+    }
+
+    // [기능 1] 플래시카드 & 퀴즈
+    function getFilteredVocab() {
+      const onlyUnmastered = document.getElementById('filter-unmastered').checked;
+      const filtered = onlyUnmastered ? vocabList.filter(v => !v.mastered) : vocabList;
+      return filtered.length > 0 ? filtered : vocabList;
+    }
+
+    function resetCardIndex() {
+      currentIndex = 0;
+      renderCard();
+    }
+
+    function renderCard() {
+      const list = getFilteredVocab();
+      if (currentIndex >= list.length) currentIndex = 0;
+      const item = list[currentIndex];
+      isFlipped = false;
+      document.getElementById('card-inner').classList.remove('flipped');
+
+      document.getElementById('card-word').textContent = item.word;
+      document.getElementById('card-phonetic').textContent = item.phonetic || '';
+      document.getElementById('card-meaning').textContent = item.meaning;
+      document.getElementById('card-example').textContent = `"${item.example}"`;
+      document.getElementById('card-example-ko').textContent = item.exampleKo;
+
+      const badge = document.getElementById('card-badge');
+      const btnMaster = document.getElementById('btn-master');
+      if (item.mastered) {
+        badge.textContent = '암기 완료';
+        badge.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 mb-3 font-medium';
+        btnMaster.textContent = '↩️ 미암기로 되돌리기';
+        btnMaster.className = 'flex-1 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-semibold';
+      } else {
+        badge.textContent = '학습 중';
+        badge.className = 'text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 mb-3';
+        btnMaster.textContent = '✅ 암기 완료로 표시';
+        btnMaster.className = 'flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold';
+      }
+    }
+
+    function flipCard() {
+      isFlipped = !isFlipped;
+      document.getElementById('card-inner').classList.toggle('flipped', isFlipped);
+    }
+
+    function prevCard() {
+      const list = getFilteredVocab();
+      currentIndex = (currentIndex - 1 + list.length) % list.length;
+      renderCard();
+    }
+
+    function nextCard() {
+      const list = getFilteredVocab();
+      currentIndex = (currentIndex + 1) % list.length;
+      renderCard();
+    }
+
+    function toggleMastered() {
+      const list = getFilteredVocab();
+      const item = list[currentIndex];
+      const target = vocabList.find(v => v.id === item.id);
+      if (target) {
+        target.mastered = !target.mastered;
+        if (target.mastered) incrementTodayGoal();
+        saveAll();
+        renderCard();
+      }
+    }
+
+    function speakCurrentWord() {
+      speakText(getFilteredVocab()[currentIndex].word);
+    }
+
+    function speakCurrentExample() {
+      speakText(getFilteredVocab()[currentIndex].example);
+    }
+
+    function setFlashcardMode(mode) {
+      if (mode === 'card') {
+        document.getElementById('view-card').classList.remove('hidden');
+        document.getElementById('view-quiz').classList.add('hidden');
+        document.getElementById('btn-mode-card').className = 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white';
+        document.getElementById('btn-mode-quiz').className = 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white text-slate-600 border border-slate-200';
+      } else {
+        document.getElementById('view-card').classList.add('hidden');
+        document.getElementById('view-quiz').classList.remove('hidden');
+        document.getElementById('btn-mode-quiz').className = 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-indigo-600 text-white';
+        document.getElementById('btn-mode-card').className = 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-white text-slate-600 border border-slate-200';
+        generateQuiz();
+      }
+    }
+
+    function generateQuiz() {
+      if (vocabList.length < 4) {
+        alert('퀴즈를 진행하려면 최소 4개 이상의 단어가 필요합니다.');
+        setFlashcardMode('card');
+        return;
+      }
+      const shuffled = [...vocabList].sort(() => Math.random() - 0.5);
+      currentQuizItem = shuffled[0];
+      const options = shuffled.slice(0, 4).sort(() => Math.random() - 0.5);
+
+      document.getElementById('quiz-word').textContent = currentQuizItem.word;
+      document.getElementById('quiz-feedback').textContent = '';
+      const container = document.getElementById('quiz-options');
+      container.innerHTML = '';
+
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'p-4 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50 text-left text-sm font-medium transition';
+        btn.textContent = opt.meaning;
+        btn.onclick = () => {
+          if (opt.id === currentQuizItem.id) {
+            btn.className = 'p-4 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-emerald-800 text-left text-sm font-bold';
+            document.getElementById('quiz-feedback').innerHTML = '<span class="text-emerald-600">🎉 정답입니다! 다음 문제로 넘어갑니다...</span>';
+            incrementTodayGoal();
+            setTimeout(generateQuiz, 1100);
+          } else {
+            btn.className = 'p-4 rounded-xl border-2 border-rose-400 bg-rose-50 text-rose-700 text-left text-sm font-medium';
+            document.getElementById('quiz-feedback').innerHTML = '<span class="text-rose-600">❌ 다시 한 번 생각해보세요!</span>';
+          }
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function speakQuizWord() {
+      if (currentQuizItem) speakText(currentQuizItem.word);
+    }
+
+    // [기능 2] 문장 만들기 (어순 배열)
+    function loadSentenceExercise() {
+      const valid = vocabList.filter(v => v.example && v.exampleKo);
+      currentSentenceItem = valid[Math.floor(Math.random() * valid.length)];
+      document.getElementById('sentence-ko').textContent = currentSentenceItem.exampleKo;
+      resetCurrentSentence();
+    }
+
+    function resetCurrentSentence() {
+      selectedWords = [];
+      const rawWords = currentSentenceItem.example.replace(/[.?!]/g, '').split(/\s+/);
+      poolWords = rawWords.map((w, idx) => ({ id: idx, text: w })).sort(() => Math.random() - 0.5);
+      document.getElementById('sentence-feedback').classList.add('hidden');
+      renderSentenceUI();
+    }
+
+    function renderSentenceUI() {
+      const answerBox = document.getElementById('sentence-answer-box');
+      const poolBox = document.getElementById('sentence-word-pool');
+
+      answerBox.innerHTML = '';
+      if (selectedWords.length === 0) {
+        answerBox.innerHTML = '<span class="text-sm text-slate-400">아래 단어 조각을 클릭해 문장을 완성하세요...</span>';
+      } else {
+        selectedWords.forEach((wordObj, index) => {
+          const btn = document.createElement('button');
+          btn.className = 'px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium shadow-sm hover:bg-indigo-700';
+          btn.textContent = wordObj.text;
+          btn.onclick = () => {
+            selectedWords.splice(index, 1);
+            poolWords.push(wordObj);
+            renderSentenceUI();
+          };
+          answerBox.appendChild(btn);
+        });
+      }
+
+      poolBox.innerHTML = '';
+      poolWords.forEach((wordObj, index) => {
+        const btn = document.createElement('button');
+        btn.className = 'px-3.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 text-sm font-medium hover:border-indigo-500 hover:bg-indigo-50';
+        btn.textContent = wordObj.text;
+        btn.onclick = () => {
+          poolWords.splice(index, 1);
+          selectedWords.push(wordObj);
+          renderSentenceUI();
+        };
+        poolBox.appendChild(btn);
+      });
+    }
+
+    function checkSentenceAnswer() {
+      const userSentence = selectedWords.map(w => w.text).join(' ').toLowerCase();
+      const targetSentence = currentSentenceItem.example.replace(/[.?!]/g, '').trim().toLowerCase();
+      const fb = document.getElementById('sentence-feedback');
+      fb.classList.remove('hidden');
+
+      if (userSentence === targetSentence) {
+        fb.className = 'p-4 rounded-xl text-sm font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
+        fb.innerHTML = `🎉 완벽합니다! 원어민 발음으로 들어보세요: <strong>"${currentSentenceItem.example}"</strong>`;
+        speakText(currentSentenceItem.example);
+        incrementTodayGoal();
+      } else {
+        fb.className = 'p-4 rounded-xl text-sm font-medium bg-rose-50 text-rose-800 border border-rose-200';
+        fb.innerHTML = `아쉽네요! 다시 배열해보세요. (힌트 첫 단어: <strong>${currentSentenceItem.example.split(' ')[0]}</strong>)`;
+      }
+    }
+
+    // [기능 3] 듣고 받아쓰기
+    function loadDictationExercise() {
+      const valid = vocabList.filter(v => v.example);
+      currentDictationItem = valid[Math.floor(Math.random() * valid.length)];
+      document.getElementById('dictation-input').value = '';
+      document.getElementById('dictation-result').classList.add('hidden');
+      document.getElementById('dictation-ko-hint').textContent = '뜻 보기';
+    }
+
+    function playDictation(rate) {
+      if (currentDictationItem) speakText(currentDictationItem.example, rate);
+    }
+
+    function revealDictationHint() {
+      document.getElementById('dictation-ko-hint').textContent = currentDictationItem.exampleKo;
+    }
+
+    function checkDictation() {
+      const input = document.getElementById('dictation-input').value.trim();
+      if (!input) return;
+
+      const clean = str => str.toLowerCase().replace(/[.,?!'"]/g, '').trim();
+      const userWords = clean(input).split(/\s+/);
+      const targetRaw = currentDictationItem.example.split(/\s+/);
+      const targetClean = clean(currentDictationItem.example).split(/\s+/);
+
+      let correctCount = 0;
+      const comparisonHTML = targetRaw.map((origWord, idx) => {
+        const isMatch = userWords[idx] === targetClean[idx];
+        if (isMatch) correctCount++;
+        return `<span class="${isMatch ? 'text-emerald-600 font-bold' : 'text-rose-600 underline font-bold'}">${origWord}</span>`;
+      }).join(' ');
+
+      const accuracy = Math.round((correctCount / targetClean.length) * 100);
+      const resBox = document.getElementById('dictation-result');
+      resBox.classList.remove('hidden');
+      resBox.innerHTML = `
+        <div class="font-bold text-slate-800">일치율: ${accuracy}% (${correctCount}/${targetClean.length} 단어)</div>
+        <div>정답 문장: ${comparisonHTML}</div>
+        <div class="text-xs text-slate-500">해석: ${currentDictationItem.exampleKo}</div>
+      `;
+      if (accuracy >= 80) incrementTodayGoal();
+    }
+
+    // [기능 4] 단어장 관리 및 JSON 백업
+    function addNewVocab() {
+      const word = document.getElementById('add-word').value.trim();
+      const meaning = document.getElementById('add-meaning').value.trim();
+      const example = document.getElementById('add-example').value.trim();
+      const exampleKo = document.getElementById('add-example-ko').value.trim();
+
+      if (!word || !meaning) {
+        alert('영어 단어와 한국어 뜻은 필수 입력 항목입니다.');
+        return;
+      }
+
+      vocabList.unshift({
+        id: Date.now(),
+        word,
+        phonetic: '',
+        meaning,
+        example: example || `This is an example with ${word}.`,
+        exampleKo: exampleKo || `${word}가 포함된 예문입니다.`,
+        mastered: false
+      });
+
+      ['add-word', 'add-meaning', 'add-example', 'add-example-ko'].forEach(id => document.getElementById(id).value = '');
+      saveAll();
+      renderCard();
+      alert('새 단어가 추가되었습니다!');
+    }
+
+    function deleteVocab(id) {
+      if (vocabList.length <= 1) {
+        alert('최소 1개의 단어는 유지해야 합니다.');
+        return;
+      }
+      vocabList = vocabList.filter(v => v.id !== id);
+      saveAll();
+      resetCardIndex();
+    }
+
+    function renderVocabList() {
+      const container = document.getElementById('vocab-list');
+      container.innerHTML = '';
+      vocabList.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50';
+        row.innerHTML = `
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-900">${item.word}</span>
+              <span class="text-sm text-slate-600">- ${item.meaning}</span>
+              ${item.mastered ? '<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">암기완료</span>' : ''}
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">${item.example}</p>
+          </div>
+          <button onclick="deleteVocab(${item.id})" class="text-xs text-slate-400 hover:text-rose-600 px-2 py-1">삭제</button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function exportData() {
+      const dataStr = JSON.stringify({ vocabList, stats }, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `english-study-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed.vocabList) {
+            vocabList = parsed.vocabList;
+            if (parsed.stats) stats = parsed.stats;
+            saveAll();
+            resetCardIndex();
+            alert('학습 데이터를 성공적으로 불러왔습니다!');
+          }
+        } catch (err) {
+          alert('올바른 JSON 백업 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetToDefault() {
+      if (confirm('모든 단어와 학습 기록을 초기 상태로 되돌릴까요?')) {
+        vocabList = [...DEFAULT_VOCAB];
+        stats = { streak: 1, lastDate: new Date().toDateString(), todayCount: 0 };
+        saveAll();
+        resetCardIndex();
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
